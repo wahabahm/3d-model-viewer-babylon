@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Babylon.js Human Model Scene</title>
+    <style>
+        #controls {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            padding: 15px;
+            border-radius: 8px;
+            font-family: Arial, sans-serif;
+            font-size: 12px;
+            z-index: 1000;
+        }
+        #controls h3 {
+            margin: 0 0 10px 0;
+            color: #4CAF50;
+        }
+        #controls div {
+            margin: 3px 0;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="renderCanvas"></canvas>
+    <div id="controls">
+        <h3>Camera Controls</h3>
+        <div>Mouse: Orbit around character</div>
+        <div>WASD / Arrow Keys: Move camera</div>
+        <div>Q/E: Zoom in/out</div>
+        <div>R: Reset camera position</div>
+        <div>Scroll: Zoom</div>
+    </div>
+    <script type="module" src="./src/mainScene.js"></script>
+</body>
+</html>
