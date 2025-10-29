@@ -243,6 +243,11 @@ dome.mesh.isPickable = false;
   let gazeFollowEnabled = false;
   // Set default rotation to Math.PI so character loads facing front (not back)
   let defaultRotationY = Math.PI; // Store default rotation when gaze is disabled
+  
+  // Smooth interpolation state for head rotation
+  let currentRotationY = Math.PI; // Current smooth rotation Y
+  let currentRotationX = 0; // Current smooth rotation X
+  const rotationLerpSpeed = 0.15; // Smooth transition speed (0.1 = slower, 0.3 = faster)
 
   // If rigged: blend between animation keys to avoid micro-jitter
   for (const skel of scene.skeletons) {
@@ -354,6 +359,18 @@ dome.mesh.isPickable = false;
         // Fix: Character ka forward direction back side pe hai, so add 180 degrees (Math.PI)
         horizontalAngle += Math.PI;
         
+        // Limit horizontal rotation to 30 degrees in each direction from default position
+        const maxGazeAngle = Math.PI / 6; // 30 degrees in radians
+        const relativeAngle = horizontalAngle - defaultRotationY;
+        // Normalize relative angle to -PI to PI range for proper clamping
+        let normalizedRelativeAngle = relativeAngle;
+        if (normalizedRelativeAngle > Math.PI) normalizedRelativeAngle -= 2 * Math.PI;
+        if (normalizedRelativeAngle < -Math.PI) normalizedRelativeAngle += 2 * Math.PI;
+        // Clamp to ±30 degrees
+        const clampedRelativeAngle = Math.max(-maxGazeAngle, Math.min(maxGazeAngle, normalizedRelativeAngle));
+        // Apply clamped angle from default position
+        horizontalAngle = defaultRotationY + clampedRelativeAngle;
+        
         // Vertical rotation (X-axis) - up/down head tilt
         // Calculate distance in horizontal plane
         const horizontalDistance = Math.sqrt(horizontalDirection.x * horizontalDirection.x + horizontalDirection.z * horizontalDirection.z);
@@ -364,19 +381,29 @@ dome.mesh.isPickable = false;
         const maxTilt = Math.PI / 4; // 45 degrees
         verticalAngle = Math.max(-maxTilt, Math.min(maxTilt, verticalAngle));
         
-        // Apply rotation - character looks toward camera (both horizontal and vertical)
+        // Smooth interpolation: gradually transition to target rotation
+        // Use lerp for smooth head movement instead of instant snap
+        currentRotationY = BABYLON.Scalar.Lerp(currentRotationY, horizontalAngle, rotationLerpSpeed);
+        currentRotationX = BABYLON.Scalar.Lerp(currentRotationX, verticalAngle, rotationLerpSpeed);
+        
+        // Apply smooth rotation - character looks toward camera (both horizontal and vertical)
         if (character.rotationQuaternion) {
           character.rotationQuaternion = null; // Force Euler rotation mode
         }
-        character.rotation.y = horizontalAngle; // Horizontal (left/right)
-        character.rotation.x = verticalAngle;   // Vertical (up/down head tilt)
+        character.rotation.y = currentRotationY; // Horizontal (left/right) - smooth
+        character.rotation.x = currentRotationX;   // Vertical (up/down head tilt) - smooth
       } else {
-        // When gaze follow is disabled, maintain default rotation (front facing)
+        // When gaze follow is disabled, smoothly return to default rotation (front facing)
+        // Smooth interpolation back to default position
+        currentRotationY = BABYLON.Scalar.Lerp(currentRotationY, defaultRotationY, rotationLerpSpeed);
+        currentRotationX = BABYLON.Scalar.Lerp(currentRotationX, 0, rotationLerpSpeed);
+        
+        // Apply smooth rotation transition back to default
         if (character.rotationQuaternion) {
           character.rotationQuaternion = null;
         }
-        character.rotation.y = defaultRotationY;
-        character.rotation.x = 0; // Reset head tilt to forward
+        character.rotation.y = currentRotationY; // Smooth return to front
+        character.rotation.x = currentRotationX; // Smooth head tilt reset
       }
     }
   });
