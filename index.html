@@ -24,6 +24,26 @@
         #controls div {
             margin: 3px 0;
         }
+        #gazeButton {
+            margin-top: 10px;
+            padding: 8px 15px;
+            background: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: bold;
+        }
+        #gazeButton:hover {
+            background: #45a049;
+        }
+        #gazeButton.active {
+            background: #f44336;
+        }
+        #gazeButton.active:hover {
+            background: #da190b;
+        }
     </style>
 </head>
 <body>
@@ -35,6 +55,7 @@
         <div>Q/E: Zoom in/out</div>
         <div>R: Reset camera position</div>
         <div>Scroll: Zoom</div>
+        <button id="gazeButton">Look at Camera</button>
     </div>
     <script type="module" src="./src/mainScene.js"></script>
 </body>

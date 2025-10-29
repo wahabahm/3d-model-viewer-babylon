@@ -217,6 +217,32 @@ dome.mesh.isPickable = false;
   const result = await SceneLoader.ImportMeshAsync(null, '/assets/models/', 'Character3.glb', scene);
   const root = result.meshes[0];
   root.position = Vector3.Zero();
+  
+  // Store character reference for rotation logic
+  // Try to find the main visual mesh (often the root or its first child)
+  let character = root;
+  // If root has children, check if any child is a better candidate
+  if (root.getChildMeshes && root.getChildMeshes().length > 0) {
+    // Check if root itself is a transform node and child is the visual mesh
+    const childMeshes = root.getChildMeshes();
+    if (childMeshes.length === 1 && childMeshes[0].geometry) {
+      character = childMeshes[0];
+      console.log('Using child mesh for rotation:', character.name);
+    }
+  }
+  console.log('Character loaded for rotation:', character.name, 'Position:', character.position);
+  
+  // Set initial rotation to front (not back) when character loads
+  // Since character's forward direction is back side, we add 180 degrees (Math.PI)
+  if (character.rotationQuaternion) {
+    character.rotationQuaternion = null; // Force Euler mode
+  }
+  character.rotation.y = Math.PI; // Face front initially
+  
+  // Gaze control state - only turn toward camera when button is pressed
+  let gazeFollowEnabled = false;
+  // Set default rotation to Math.PI so character loads facing front (not back)
+  let defaultRotationY = Math.PI; // Store default rotation when gaze is disabled
 
   // If rigged: blend between animation keys to avoid micro-jitter
   for (const skel of scene.skeletons) {
@@ -305,7 +331,75 @@ dome.mesh.isPickable = false;
       camera.beta = Math.PI/2.2;
       camera.radius = 1.0;
     }
+
+    // Character rotation based on camera position - make character look at camera
+    // Only when gaze follow is enabled via button
+    if (character) {
+      if (gazeFollowEnabled) {
+        // Calculate direction vector from character to camera (3D direction)
+        const cameraPos = camera.position;
+        const characterPos = character.position;
+        
+        // Full 3D direction vector (not just horizontal)
+        const direction = new Vector3(
+          cameraPos.x - characterPos.x,
+          cameraPos.y - characterPos.y, // Include vertical difference for head tilt
+          cameraPos.z - characterPos.z
+        );
+        
+        // Horizontal rotation (Y-axis) - left/right
+        const horizontalDirection = new Vector3(direction.x, 0, direction.z);
+        let horizontalAngle = Math.atan2(horizontalDirection.x, horizontalDirection.z);
+        
+        // Fix: Character ka forward direction back side pe hai, so add 180 degrees (Math.PI)
+        horizontalAngle += Math.PI;
+        
+        // Vertical rotation (X-axis) - up/down head tilt
+        // Calculate distance in horizontal plane
+        const horizontalDistance = Math.sqrt(horizontalDirection.x * horizontalDirection.x + horizontalDirection.z * horizontalDirection.z);
+        // Calculate vertical angle (how much to tilt head up/down)
+        let verticalAngle = Math.atan2(direction.y, horizontalDistance);
+        
+        // Limit vertical rotation to realistic head movement (max +/- 45 degrees)
+        const maxTilt = Math.PI / 4; // 45 degrees
+        verticalAngle = Math.max(-maxTilt, Math.min(maxTilt, verticalAngle));
+        
+        // Apply rotation - character looks toward camera (both horizontal and vertical)
+        if (character.rotationQuaternion) {
+          character.rotationQuaternion = null; // Force Euler rotation mode
+        }
+        character.rotation.y = horizontalAngle; // Horizontal (left/right)
+        character.rotation.x = verticalAngle;   // Vertical (up/down head tilt)
+      } else {
+        // When gaze follow is disabled, maintain default rotation (front facing)
+        if (character.rotationQuaternion) {
+          character.rotationQuaternion = null;
+        }
+        character.rotation.y = defaultRotationY;
+        character.rotation.x = 0; // Reset head tilt to forward
+      }
+    }
   });
+
+  // Gaze button control
+  const gazeButton = document.getElementById('gazeButton');
+  if (gazeButton) {
+    gazeButton.addEventListener('click', () => {
+      gazeFollowEnabled = !gazeFollowEnabled;
+      
+      if (gazeFollowEnabled) {
+        gazeButton.textContent = 'Free Look';
+        gazeButton.classList.add('active');
+      } else {
+        gazeButton.textContent = 'Look at Camera';
+        gazeButton.classList.remove('active');
+        // Save current rotation as default when disabling
+        if (character) {
+          defaultRotationY = character.rotation.y;
+        }
+      }
+    });
+  }
 
   // Inspector
   scene.debugLayer.show();
